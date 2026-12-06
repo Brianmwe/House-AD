@@ -1,5 +1,5 @@
 FROM node:20-slim AS base
-# Prisma needs OpenSSL at runtime
+# Prisma needs OpenSSL at runtime 
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
