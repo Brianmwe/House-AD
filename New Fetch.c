@@ -18,7 +18,7 @@
  *   API.getProperties({ q: 'villa' }, { signal: ctrl.signal });
  *   ctrl.abort();
  *
- * Handle expired sessions anywhere in the app:
+ * Handle expired sessions anywhere in the app;
  *   window.addEventListener('auth:expired', () => showLogin());
  */
 
