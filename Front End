@@ -519,6 +519,15 @@ function setStatus(status) {
   if (location.hash !== '#' + status) history.replaceState(null, '', '#' + status);
   // ...rest unchanged
 }
+let lastFocus;
+function openModal(id) {
+  lastFocus = document.activeElement;
+  // ...
+}
+function closeModal() {
+  // ...
+  lastFocus?.focus();
+}
 window.addEventListener('hashchange', followHash);
 
 renderFavorites();
