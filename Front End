@@ -514,6 +514,11 @@ document.addEventListener('keydown', e => {
   if (!$('property-modal').classList.contains('hidden')) closeModal();
   else toggleDrawer(false);
 });
+function setStatus(status) {
+  state.filters.status = status;
+  if (location.hash !== '#' + status) history.replaceState(null, '', '#' + status);
+  // ...rest unchanged
+}
 window.addEventListener('hashchange', followHash);
 
 renderFavorites();
