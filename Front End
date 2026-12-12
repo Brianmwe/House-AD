@@ -509,6 +509,11 @@ function followHash() {
   if (location.hash === '#buy') setStatus('buy');
   if (location.hash === '#rent') setStatus('rent');
 }
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('property-modal').classList.contains('hidden')) closeModal();
+  else toggleDrawer(false);
+});
 window.addEventListener('hashchange', followHash);
 
 renderFavorites();
