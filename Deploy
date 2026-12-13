@@ -45,3 +45,7 @@ services:
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://realestate-api.onrender.com/api/*
