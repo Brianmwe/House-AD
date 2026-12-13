@@ -19,7 +19,8 @@ services:
     preDeployCommand: npx prisma migrate deploy # applies pending migrations before new code goes live
     startCommand: npm start
     healthCheckPath: /health
-    envVars:
+  
+envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
