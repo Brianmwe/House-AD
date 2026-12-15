@@ -227,3 +227,23 @@ const listQuery = z.object({
   (f) => f.minPrice === undefined || f.maxPrice === undefined || f.minPrice <= f.maxPrice,
   { message: 'minPrice cannot exceed maxPrice', path: ['minPrice'] }
 );
+const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+exports.getById = asyncHandler(async (req, res) => {
+  const property = await prisma.property.findFirst({
+    where: { id: req.params.id, status: { in: VISIBLE_STATUSES } },
+    include: {
+      images: { orderBy: { position: 'asc' } },
+      owner: { select: { id: true, name: true, phone: true } },
+    },
+  });
+  if (!property) throw httpError(404, 'Property not found');
+
+  const available = property.status === 'ACTIVE';
+  res.json({
+    success: true,
+    data: property,
+    available,
+    ...(!available && { message: 'Property unavailable' }),
+  });
+});
