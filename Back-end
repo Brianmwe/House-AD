@@ -2,11 +2,12 @@ const { z } = require('zod');
 const prisma = require('../config/db');
 
 const PROPERTY_TYPES = ['HOUSE', 'APARTMENT', 'TOWNHOUSE', 'VILLA', 'LAND', 'COMMERCIAL'];
+
 const VISIBLE_STATUSES = ['ACTIVE', 'PENDING', 'SOLD', 'RENTED'];
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
-const UNAVAILABLE_STATUSES = ['PENDING', 'SOLD', 'RENTED'];
+const UNAVAILABLE_STATUSES = ['PENDING', 'SOLD', 'RENTED', 'BOOKED'];
 
 const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -22,6 +23,7 @@ const listQuery = z.object({
   bbox: z.string().optional(), // west,south,east,north
   sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
 });
+
 
 const propertyBody = z.object({
   title: z.string().trim().min(5).max(150),
