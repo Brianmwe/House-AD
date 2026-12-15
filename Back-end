@@ -215,3 +215,15 @@ exports.getById = async (req, res, next) => {
     next(error);
   }
 };
+const listQuery = z.object({
+  // ...existing fields
+  bbox: z
+    .string()
+    .transform((s) => s.split(',').map(Number))
+    .refine((a) => a.length === 4 && a.every(Number.isFinite), 'Invalid bbox')
+    .refine(([w, s, e, n]) => w <= e && s <= n, 'Invalid bbox bounds')
+    .optional(),
+}).refine(
+  (f) => f.minPrice === undefined || f.maxPrice === undefined || f.minPrice <= f.maxPrice,
+  { message: 'minPrice cannot exceed maxPrice', path: ['minPrice'] }
+);
