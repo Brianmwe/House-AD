@@ -9,7 +9,7 @@ databases:
     ipAllowList: [] # internal access only (your Render services); no public access
 
 services:
-  # ---------- API ----------
+  # ---------- API ---------
   - type: web
     name: realestate-api
     runtime: node
