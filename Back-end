@@ -24,7 +24,6 @@ const listQuery = z.object({
   sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
 });
 
-
 const propertyBody = z.object({
   title: z.string().trim().min(5).max(150),
   description: z.string().trim().min(20),
