@@ -10,7 +10,7 @@
     --line: #dde2e0; --accent: #1d6a85; --accent-ink: #fff; --heart: #c8402f;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root 
       --bg: #11181d; --surface: #1a242b; --ink: #e8eded; --muted: #93a2aa;
       --line: #2b3841; --accent: #5bb0cc; --accent-ink: #0c1418; --heart: #ef7a6a;
     }
