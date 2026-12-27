@@ -5,13 +5,29 @@
  *   <script src="api.js"></script>
  *
  * Then use it anywhere:
- *   const { data, meta } = await API.getProperties({ listingType: 'SALE', city: 'Nairobi', 'Mombasa', 'Meru'});
+ *   const { data, meta } = await API.getProperties({ listingType: 'SALE', city: 'Nairobi' });
+ *
+ * For live search (cancels the previous, outdated request):
+ *   try { const res = await API.search(appState.filters); render(res.data); }
+ *   catch (e) { if (e.name !== 'AbortError') showError(e.message); }
  */
 
 const API = (() => {
-  // Must match where the router is mounted in server/app.js
-  const BASE_URL = 'http://localhost:5000/api/properties';
+  // Set window.API_BASE_URL in production. Must match the router mount in server/app.js
+  const BASE_URL = window.API_BASE_URL || 'http://localhost:5000/api/properties';
   const TOKEN_KEY = 'auth_token';
+  const TIMEOUT_MS = 10000;
+  const CACHE_MS = 30000;
+  const MAX_CACHE = 50;
+
+  const cache = new Map();
+  let cacheVersion = 0;
+  let searchController = null;
+
+  const clearCache = () => {
+    cache.clear();
+    cacheVersion++;
+  };
 
   // ---------- Auth token ----------
   const getToken = () => {
@@ -23,6 +39,7 @@ const API = (() => {
   };
 
   const setToken = (token) => {
+    clearCache(); // never show one user's data to another
     try {
       token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY);
     } catch {
@@ -31,16 +48,25 @@ const API = (() => {
   };
 
   // ---------- Core request helper ----------
-  async function request(path = '', { method = 'GET', body, query } = {}) {
+  async function request(path = '', { method = 'GET', body, query, signal } = {}) {
     const url = new URL(BASE_URL + path, window.location.origin);
 
-    if (query) {
-      Object.entries(query).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== '') {
-          url.searchParams.set(key, value);
-        }
-      });
+    Object.entries(query || {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        url.searchParams.set(key, value);
+      }
+    });
+    url.searchParams.sort(); // same filters => same cache key
+
+    if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError');
+
+    const isRead = method === 'GET';
+    const key = url.toString();
+    if (isRead) {
+      const hit = cache.get(key);
+      if (hit && Date.now() - hit.time < CACHE_MS) return hit.payload;
     }
+    const versionAtStart = cacheVersion;
 
     const headers = {};
     if (body) headers['Content-Type'] = 'application/json';
@@ -48,23 +74,60 @@ const API = (() => {
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const response = await fetch(url, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    // One controller handles both the timeout and caller cancellation
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, TIMEOUT_MS);
+    const cancel = () => controller.abort();
+    signal?.addEventListener('abort', cancel);
 
+    let response;
     let payload = null;
     try {
-      payload = await response.json();
-    } catch {
-      /* response had no JSON body */
+      response = await fetch(url, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+      try {
+        payload = await response.json();
+      } catch (e) {
+        if (controller.signal.aborted) throw e;
+        /* response had no JSON body */
+      }
+    } catch (e) {
+      if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError');
+      const error = new Error(
+        timedOut ? 'The server took too long to respond' : 'Network error: could not reach the server'
+      );
+      error.status = 0;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
     }
 
     if (!response.ok) {
+      // Only expire the session if the rejected token is still the current one
+      if (response.status === 401 && token && token === getToken()) {
+        setToken(null);
+        window.dispatchEvent(new CustomEvent('auth:expired'));
+      }
       const error = new Error(payload?.message || `Request failed (${response.status})`);
       error.status = response.status;
+      error.details = payload?.errors ?? null;
       throw error;
+    }
+
+    if (!isRead) {
+      clearCache(); // listings changed
+    } else if (payload && versionAtStart === cacheVersion) {
+      if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
+      cache.set(key, { time: Date.now(), payload });
     }
 
     return payload;
@@ -79,6 +142,7 @@ const API = (() => {
       q: filters.location?.trim() || undefined,
       maxPrice: filters.maxPrice > 0 ? filters.maxPrice : undefined,
       minBeds: filters.beds && filters.beds !== 'any' ? filters.beds : undefined,
+      page: filters.page > 1 ? filters.page : undefined,
     };
   }
 
@@ -87,9 +151,17 @@ const API = (() => {
     getToken,
     setToken,
     toQuery,
+    clearCache,
 
     // GET /  ->  { success, data: [...], meta: { page, limit, total, totalPages } }
-    getProperties: (params = {}) => request('', { query: params }),
+    getProperties: (params = {}, { signal } = {}) => request('', { query: params, signal }),
+
+    // Like getProperties, but takes UI filters and cancels the previous search
+    search: (filters) => {
+      searchController?.abort();
+      searchController = new AbortController();
+      return request('', { query: toQuery(filters), signal: searchController.signal });
+    },
 
     // GET /:id  ->  { success, data: {...} }
     getProperty: (id) => request(`/${encodeURIComponent(id)}`),
@@ -105,20 +177,3 @@ const API = (() => {
     removeProperty: (id) => request(`/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   };
 })();
-let response;
-try {
-  response = await fetch(url, {...});
-} catch {
-  const err = new Error('Network error: could not reach the server');
-  err.status = 0;
-  throw err;
-}
-if (response.status === 401) {
-  setToken(null);
-  window.dispatchEvent(new CustomEvent('auth:expired'));
-}
-const controller = new AbortController();
-const timer = setTimeout(() => controller.abort(), 10000);
-// pass signal: controller.signal to fetch, clearTimeout(timer) in finally
-error.status = response.status;
-error.details = payload?.errors ?? null;
