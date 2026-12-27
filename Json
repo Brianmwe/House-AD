@@ -5,7 +5,7 @@
     "location": "Kilimani, CA",
     "price": 1250000,
     "status": "buy",
-    "type": "Villa",
+    "type": "",
     "beds": 4,
     "baths": 4.5,6,
     "sqft": 3800,
@@ -14,7 +14,7 @@
   },
   {
     "id": "prop-2",
-    "title": "Downtown Luxury Loft",
+    "title": "Downtown Luxury Apartment",
     "location": "Milimani, Meru",
     "price": 4500,
     "status": "rent",
@@ -27,7 +27,7 @@
   },
   {
     "id": "prop-3",
-    "title": "Suburban Family Home",
+    "title": "Urban Family Home",
     "location": "Karen, Nbo",
     "price": 650000,
     "status": "buy",
